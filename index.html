@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="strict-origin">
+<title>Pommer Go · Acompanhar viagem</title>
+<link rel="icon" href="pomer.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  :root { --orange: #FD861B; --ink: #18202A; --muted: #4A5470; --soft: #F1F3F7; --night: #12161C; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fff; }
+  body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; height: auto; }
+  [hidden] { display: none !important; }
+  p, h1 { margin: 0; }
+  header { display: flex; align-items: center; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 20px 12px; z-index: 2; }
+  header img { width: 36px; height: 36px; border-radius: 50%; }
+  header strong { flex: 1; font-size: 17px; }
+  .sos { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 16px; background: #FDECEC; color: #A11B1B; font-weight: 700; font-size: 14px; text-decoration: none; }
+  #map { flex: 1; min-height: 45vh; background: #EEF1F5; z-index: 0; }
+  .leaflet-bottom { margin-bottom: 28px; } /* o crédito do mapa fica acima do painel */
+  #panel { position: relative; z-index: 1; margin-top: -28px; padding: 24px 22px calc(26px + env(safe-area-inset-bottom)); display: grid; gap: 18px; background: #fff; border-radius: 28px 28px 0 0; box-shadow: 0 -10px 40px rgba(24,32,42,.1); }
+  .muted { color: var(--muted); font-size: 14px; line-height: 1.4; }
+  #label { font-size: 15px; }
+  #status { font-size: 24px; font-weight: 700; letter-spacing: -.5px; line-height: 1.2; }
+  #status.big { font-size: 46px; letter-spacing: -2px; line-height: 1.1; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .row > div { flex: 1; min-width: 0; }
+  #driver { display: block; font-size: 17px; }
+  #photo, #initials { width: 52px; height: 52px; border-radius: 50%; flex: none; object-fit: cover; }
+  #initials { display: grid; place-items: center; background: var(--ink); color: #fff; font-weight: 700; }
+  #plate { font-weight: 700; font-size: 16px; letter-spacing: 1px; background: var(--soft); padding: 9px 12px; border-radius: 12px; }
+  #bar { height: 5px; border-radius: 3px; background: var(--soft); overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--orange); transition: width .8s; }
+  #stops { display: grid; gap: 10px; font-size: 15px; }
+  #stops div { display: flex; align-items: center; gap: 12px; }
+  #stops i { width: 9px; height: 9px; background: var(--ink); border-radius: 2px; flex: none; }
+  #stops div:first-child i { background: var(--orange); border-radius: 50%; }
+
+  /* O carro chegou: a tela inteira muda e a placa fica em destaque */
+  #arrived { flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px 24px calc(32px + env(safe-area-inset-bottom)); text-align: center; }
+  body.night { background: radial-gradient(circle at 50% 230px, rgba(253,134,27,.5), rgba(253,134,27,.08) 240px, transparent 340px) var(--night); color: #fff; }
+  body.night #arrived { display: flex; }
+  .ring { width: 124px; height: 124px; margin: 24px 0 26px; border-radius: 50%; background: var(--orange); display: grid; place-items: center; box-shadow: 0 0 0 14px rgba(253,134,27,.22), 0 0 0 32px rgba(253,134,27,.1); }
+  .ring svg { width: 60px; height: 60px; fill: #fff; }
+  #arrived h1 { font-size: 31px; letter-spacing: -.8px; }
+  #arrivedCar { color: #C3CAD8; font-size: 16px; margin-bottom: 8px; }
+  .card { width: 100%; max-width: 380px; border-radius: 22px; padding: 14px; }
+  .card span { display: block; font-size: 14px; margin-bottom: 4px; }
+  #plateCard { background: #fff; color: var(--ink); font-size: 40px; font-weight: 700; letter-spacing: 4px; }
+  #plateCard span { color: var(--muted); letter-spacing: 0; font-weight: 500; }
+  #pinCard { background: rgba(255,255,255,.1); font-size: 28px; font-weight: 700; letter-spacing: 12px; }
+  #pinCard span { letter-spacing: 0; font-weight: 600; }
+  #pinCard b { margin-right: -12px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="pomer.png" alt="">
+  <strong>Pommer Go</strong>
+  <a class="sos" id="sos" href="tel:190" aria-label="Emergência: ligar para a polícia, 190" hidden>SOS</a>
+</header>
+<div id="map" role="img" aria-label="Mapa da viagem"></div>
+<section id="panel" aria-live="polite">
+  <div><p id="label" class="muted" hidden></p><h1 id="status">Carregando a corrida…</h1><p id="hint" class="muted" hidden></p></div>
+  <div class="row" id="driverRow" hidden>
+    <img id="photo" alt="" hidden><span id="initials" aria-hidden="true"></span>
+    <div><strong id="driver"></strong><p class="muted" id="car"></p></div>
+    <span id="plate"></span>
+  </div>
+  <div id="bar" aria-hidden="true" hidden><i></i></div>
+  <div id="stops" hidden><div><i></i><span id="from"></span></div><div><i></i><span id="to"></span></div></div>
+  <p class="muted" id="updated"></p>
+</section>
+<section id="arrived" aria-live="assertive" hidden>
+  <div class="ring" aria-hidden="true"><svg viewBox="0 0 24 24"><path id="vehicleIcon" fill-rule="evenodd" d=""/></svg></div>
+  <h1 id="arrivedTitle"></h1>
+  <p id="arrivedCar"></p>
+  <div class="card" id="plateCard"><span>Confira a placa</span><b id="bigPlate"></b></div>
+  <div class="card" id="pinCard" hidden><span id="pinLabel"></span><b id="pin"></b></div>
+</section>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  // Configuração pública do Pommer Go (a mesma chave publicável que vai dentro do app)
+  const SUPABASE_URL = 'https://kozlovejziqvwgwhdicw.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_zhRP3Yl9vN01ixmVOHKhVg_2Cj6dDoj';
+  const CAR = 'M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.500L19 11a2 2 0 0 1 2 2v5h-3v-2H6v2H3v-5a2 2 0 0 1 2-2zm2.200-.5h9.600L15.700 7H8.300zM7 14.500a1.200 1.200 0 1 0 0-2.400 1.200 1.200 0 0 0 0 2.400zm10 0a1.200 1.200 0 1 0 0-2.400 1.200 1.200 0 0 0 0 2.400z';
+  const MOTO = 'M5 18.500a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7zm14 0a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7zM8 11l3-3h3l-1-2h-2V4.500h3L17 11h-2l-2 4H9.500z';
+  const $ = (id) => document.getElementById(id);
+  const text = (id, v) => { $(id).textContent = v || ''; $(id).hidden = !v; };
+  const query = new URLSearchParams(location.search);
+  // ?v= quem vai viajar (corrida pedida por outra pessoa) · ?t= família acompanhando
+  const guest = query.has('v');
+  const token = query.get(guest ? 'v' : 't') || '';
+
+  // Sem o mapa (Leaflet bloqueado ou fora do ar) o resto da página continua funcionando
+  const map = window.L ? L.map('map', { zoomControl: false }).setView([-20.03, -40.74], 13) : null;
+  if (map) L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+  const icon = (html, size) => L.divIcon({ className: '', html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+  const dot = (color) => icon(`<div style="width:20px;height:20px;border-radius:50%;background:${color};border:4px solid #fff;box-shadow:0 0 0 10px rgba(253,134,27,.18),0 2px 8px rgba(0,0,0,.25)"></div>`, 20);
+  const vehicle = (path) => icon(`<div style="width:44px;height:44px;border-radius:50%;background:#18202A;border:3px solid #fff;box-shadow:0 6px 18px rgba(24,32,42,.35);display:grid;place-items:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path fill-rule="evenodd" d="${path}"/></svg></div>`, 44);
+  let fromM, toM, carM, fitted = '', ended = false, farthest = 0, stage = '';
+
+  function km(a, b) {
+    const R = 6371, r = Math.PI / 180;
+    const dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  async function load() {
+    if (!/^[0-9a-f-]{36}$/i.test(token)) return show(null);
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${guest ? 'guest_ride' : 'shared_ride'}`, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_token: token }),
+      });
+      if (!r.ok) throw new Error(r.status); // servidor fora do ar não é link vencido
+      const rows = await r.json();
+      show(Array.isArray(rows) ? rows[0] : null);
+    } catch {
+      text('updated', 'Sem conexão. Tentando de novo…');
+    }
+  }
+
+  function finish(title, hint) {
+    ended = true;
+    document.body.classList.remove('night');
+    $('arrived').hidden = true;
+    $('panel').hidden = false;
+    for (const id of ['map', 'sos', 'driverRow', 'bar', 'stops', 'label', 'updated']) $(id).hidden = true;
+    $('panel').style.margin = 'auto 0';
+    $('panel').style.boxShadow = 'none';
+    $('panel').style.textAlign = 'center';
+    $('status').className = '';
+    text('status', title);
+    text('hint', hint);
+  }
+
+  function show(v) {
+    if (!v) return finish('Link inválido ou expirado', guest ? 'Peça um novo link para quem pediu a corrida.' : 'Peça um novo link para quem está viajando.');
+    if (v.status === 'completed') return finish(guest ? 'Você chegou' : 'Viagem concluída', guest ? 'Obrigado por viajar com o Pommer Go.' : 'O acompanhamento terminou junto com a viagem.');
+    if (v.status === 'cancelled') return finish('Corrida cancelada', guest ? 'Fale com quem pediu a corrida para você.' : 'O acompanhamento terminou.');
+
+    const moto = v.vehicle === 'moto';
+    const riding = v.status !== 'requested';
+    const name = v.driver_name || 'Motorista';
+    const arrived = guest && v.status === 'arrived';
+    $('sos').hidden = !riding;
+
+    // O carro chegou: troca a tela inteira, só para quem vai viajar
+    document.body.classList.toggle('night', arrived);
+    $('arrived').hidden = !arrived;
+    $('map').hidden = $('panel').hidden = arrived;
+    if (arrived) {
+      $('vehicleIcon').setAttribute('d', moto ? MOTO : CAR);
+      text('arrivedTitle', moto ? 'Sua moto chegou' : 'Seu carro chegou');
+      text('arrivedCar', [v.car, name].filter(Boolean).join(' · '));
+      $('bigPlate').textContent = v.plate || '';
+      $('plateCard').hidden = !v.plate;
+      text('pinLabel', `Diga este código a ${name}`);
+      $('pin').textContent = v.pin || '';
+      $('pinCard').hidden = !v.pin;
+    }
+    if (stage !== v.status) {
+      if (stage && arrived) navigator.vibrate?.([300, 200, 300]);
+      stage = v.status;
+      farthest = 0;
+    }
+    document.title = arrived ? $('arrivedTitle').textContent : 'Pommer Go · Acompanhar viagem';
+    if (arrived) return;
+
+    // Link do motorista: só a posição dele, sem os endereços do passageiro
+    const full = v.origin_lat != null;
+    const from = full ? [v.origin_lat, v.origin_lng] : null, to = full ? [v.dest_lat, v.dest_lng] : null;
+    const at = v.driver_lat != null ? [v.driver_lat, v.driver_lng] : null;
+    const target = v.status === 'in_progress' ? to : from;
+    const left = at && target ? km(at, target) : null;
+    const mins = left != null && v.status !== 'arrived' ? Math.max(1, Math.round(left * 1.4 / 30 * 60)) : null;
+
+    const hello = guest && v.guest_name ? `${v.guest_name}, ` : '';
+    const what = moto ? 'moto' : 'carro';
+    const label = {
+      requested: '',
+      accepted: guest ? `${hello}${moto ? 'sua moto' : 'seu carro'} chega em cerca de` : 'O motorista chega ao embarque em cerca de',
+      in_progress: guest ? `${hello}você chega em cerca de` : 'Chegada ao destino em cerca de',
+    }[v.status];
+    const still = {
+      requested: 'Procurando motorista…',
+      accepted: guest ? `Seu ${moto ? 'mototaxista' : 'motorista'} está a caminho` : 'Motorista a caminho do embarque',
+      arrived: 'Motorista no local de embarque',
+      in_progress: 'Em viagem',
+    }[v.status];
+    text('label', mins != null ? label[0].toUpperCase() + label.slice(1) : '');
+    text('status', mins != null ? `${mins} min` : still);
+    $('status').className = mins != null ? 'big' : '';
+    text('hint', '');
+
+    $('driverRow').hidden = !riding;
+    $('driver').textContent = name;
+    $('car').textContent = (!guest && moto ? 'Moto · ' : '') + (v.car || '');
+    text('plate', v.plate);
+    const photo = /^https:\/\//.test(v.driver_photo || '') ? v.driver_photo : null;
+    if (photo && $('photo').getAttribute('src') !== photo) $('photo').src = photo;
+    $('photo').hidden = !photo;
+    $('initials').hidden = !!photo;
+    $('initials').textContent = name.slice(0, 2).toUpperCase();
+    farthest = Math.max(farthest, left || 0);
+    $('bar').hidden = mins == null;
+    if (mins != null) $('bar').firstElementChild.style.width = `${Math.round(Math.max(.06, 1 - left / (farthest || 1)) * 100)}%`;
+    $('stops').hidden = !full;
+    $('from').textContent = v.origin_label || 'Local marcado no mapa';
+    $('to').textContent = v.dest_label || 'Local marcado no mapa';
+    const t = at && v.location_at ? new Date(v.location_at) : null;
+    text('updated', t ? `Posição atualizada às ${t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '');
+
+    if (!map) return;
+    map.invalidateSize(); // o painel muda de altura e o mapa ocupa o que sobra
+    if (full) {
+      fromM ??= L.marker(from, { icon: dot('#FD861B'), title: 'Partida' }).addTo(map);
+      toM ??= L.marker(to, { icon: dot('#18202A'), title: 'Destino' }).addTo(map);
+    }
+    if (at) {
+      if (carM) carM.setLatLng(at); else carM = L.marker(at, { icon: vehicle(moto ? MOTO : CAR), title: `Motorista (${what})`, zIndexOffset: 1000 }).addTo(map);
+    } else { carM?.remove(); carM = null; }
+    // Enquadra o que importa agora: carro e embarque, depois carro e destino
+    const pts = [at, target].filter(Boolean);
+    const key = v.status + !!at;
+    if (!full && at) map.setView(at, Math.max(map.getZoom(), 15));
+    else if (fitted !== key && pts.length) {
+      map.fitBounds(L.latLngBounds(pts.length > 1 ? pts : [from, to]), { paddingTopLeft: [50, 50], paddingBottomRight: [50, 78], maxZoom: 16 });
+      fitted = key;
+    }
+  }
+
+  $('photo').addEventListener('error', () => { $('photo').hidden = true; $('initials').hidden = false; });
+  load();
+  const timer = setInterval(() => (ended ? clearInterval(timer) : load()), 10000);
+  // Voltou para a página: atualiza na hora, sem esperar os 10 segundos
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !ended) load(); });
+</script>
+</body>
+</html>
