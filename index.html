@@ -83,7 +83,7 @@
 </section>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
-  // Configuração pública do Pommer Go (a mesma chave publicável que vai dentro do app)
+  // Configuração pública da Pommer Go (a mesma chave publicável que vai dentro do app)
   const SUPABASE_URL = 'https://kozlovejziqvwgwhdicw.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_zhRP3Yl9vN01ixmVOHKhVg_2Cj6dDoj';
   const CAR = 'M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.500L19 11a2 2 0 0 1 2 2v5h-3v-2H6v2H3v-5a2 2 0 0 1 2-2zm2.200-.5h9.600L15.700 7H8.300zM7 14.500a1.200 1.200 0 1 0 0-2.400 1.200 1.200 0 0 0 0 2.400zm10 0a1.200 1.200 0 1 0 0-2.400 1.200 1.200 0 0 0 0 2.400z';
@@ -142,7 +142,7 @@
 
   function show(v) {
     if (!v) return finish('Link inválido ou expirado', guest ? 'Peça um novo link para quem pediu a corrida.' : 'Peça um novo link para quem está viajando.');
-    if (v.status === 'completed') return finish(guest ? 'Você chegou' : 'Viagem concluída', guest ? 'Obrigado por viajar com o Pommer Go.' : 'O acompanhamento terminou junto com a viagem.');
+    if (v.status === 'completed') return finish(guest ? 'Você chegou' : 'Viagem concluída', guest ? 'Obrigado por viajar com a Pommer Go.' : 'O acompanhamento terminou junto com a viagem.');
     if (v.status === 'cancelled') return finish('Corrida cancelada', guest ? 'Fale com quem pediu a corrida para você.' : 'O acompanhamento terminou.');
 
     const moto = v.vehicle === 'moto';
