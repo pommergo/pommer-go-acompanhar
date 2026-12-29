@@ -62,10 +62,10 @@ function rejectForm({ name, reasons, send, cancel }) {
 }
 
 /** Foto particular: abre com um endereço que vale 5 minutos. */
-function docPhoto(path, alt) {
+function docPhoto(path, alt, bucket = 'driver-docs') {
   const box = h('div', { class: 'photo' }, h('p', { class: 'muted small' }, path ? 'Abrindo a foto…' : 'Nenhuma foto enviada'));
   if (path) {
-    sb.storage.from('driver-docs').createSignedUrl(path, 300).then(({ data, error }) => {
+    sb.storage.from(bucket).createSignedUrl(path, 300).then(({ data, error }) => {
       if (error) throw error;
       showPhoto(box, data.signedUrl, alt);
     }).catch((e) => { console.error(e); box.replaceChildren(h('p', { class: 'error' }, 'A foto não abriu. Toque em Atualizar.')); });

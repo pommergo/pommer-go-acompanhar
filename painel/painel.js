@@ -191,10 +191,10 @@ async function enter() {
 // Os setores juntam páginas para escolher rápido. A lista tem de ser a mesma de panel_members no banco.
 // soon: a página ainda não foi feita; já dá para liberar, mas ela não aparece no menu.
 const SECTORS = [
-  ['Cadastro', [['motoristas', 'Motoristas novos', 'Vê as fotos dos documentos'], ['trocas', 'Trocas', 'Vê a CNH de quem pediu'], ['selo', 'Selo Verificado', '', 'soon']]],
-  ['Atendimento', [['relatos', 'Relatos', '', 'soon'], ['feedbacks', 'Feedbacks', '', 'soon'], ['fotos', 'Fotos denunciadas', '', 'soon']]],
-  ['Financeiro', [['nao_pagas', 'Corridas não pagas', '', 'soon'], ['viagens', 'Viagens', 'Vê por onde as pessoas andaram', 'soon'], ['pagamentos', 'Pagamentos', '', 'soon']]],
-  ['Segurança', [['emergencias', 'Emergências', 'Também recebe o aviso de SOS'], ['mapa', 'Mapa', 'Vê onde estão os motoristas online', 'soon'], ['contas', 'Contas', 'Bloquear também pede a senha de bloqueio', 'soon'], ['nota', 'Nota baixa', '', 'soon']]],
+  ['Cadastro', [['motoristas', 'Motoristas novos', 'Vê as fotos dos documentos'], ['trocas', 'Trocas', 'Vê a CNH de quem pediu'], ['selo', 'Selo Verificado', 'Vê a selfie com o documento']]],
+  ['Atendimento', [['relatos', 'Relatos', ''], ['feedbacks', 'Feedbacks', ''], ['fotos', 'Fotos denunciadas', '']]],
+  ['Financeiro', [['nao_pagas', 'Corridas não pagas', ''], ['viagens', 'Viagens', 'Vê por onde as pessoas andaram'], ['pagamentos', 'Pagamentos', '']]],
+  ['Segurança', [['emergencias', 'Emergências', 'Também recebe o aviso de SOS'], ['mapa', 'Mapa', 'Vê onde estão os motoristas online', 'soon'], ['contas', 'Contas', 'Bloquear também pede a senha de bloqueio'], ['nota', 'Nota baixa', '']]],
 ];
 const PAGE_NAME = Object.fromEntries(SECTORS.flatMap(([, list]) => list.map(([id, name]) => [id, name])));
 const sectorsOf = (pages) => SECTORS.map(([name, list]) => {
@@ -203,12 +203,17 @@ const sectorsOf = (pages) => SECTORS.map(([name, list]) => {
 }).filter(Boolean).join(', ');
 
 // Páginas prontas, na ordem do menu. As emergências ficam no Início.
-const BUILT = [['motoristas', (main, mine) => driversPage(main, mine)], ['trocas', (main, mine) => changesPage(main, mine)]];
+const BUILT = [['motoristas', (main, mine) => driversPage(main, mine)], ['trocas', (main, mine) => changesPage(main, mine)], ['selo', (main, mine) => sealsPage(main, mine)],
+  ['relatos', (main, mine) => ticketsPage(main, mine)], ['feedbacks', (main, mine) => feedbacksPage(main, mine)], ['fotos', (main, mine) => reportsPage(main, mine)],
+  ['nota', (main, mine) => lowPage(main, mine)], ['nao_pagas', (main, mine) => claimsPage(main, mine)],
+  ['viagens', (main, mine) => ridesPage(main, mine)], ['pagamentos', (main, mine) => moneyPage(main, mine)], ['contas', (main, mine) => accountsPage(main, mine)]];
+const NO_QUEUE = ['viagens', 'pagamentos', 'contas']; // páginas de consulta, sem nada esperando
 
 let me = null; // { owner, name, pages, phones, counts }
 const can = (id) => me.owner || me.pages.includes(id);
 // O endereço guarda a página (#acesso). Trocar o endereço na mão não abre nada a mais: o banco confere de novo.
-const pageFromUrl = () => location.hash.slice(1) || 'inicio';
+const pageFromUrl = () => location.hash.slice(1).split('/')[0] || 'inicio';
+const argFromUrl = () => location.hash.split('/')[1] || ''; // #contas/<id>, #viagens/<número>
 window.addEventListener('hashchange', () => { if (me) openPanel(); });
 let known = null; // emergências já vistas; null = primeira busca
 let audio = null;
@@ -230,14 +235,16 @@ document.addEventListener('click', () => { try { audio ??= new AudioContext(); a
 function openPanel() {
   const page = pageFromUrl();
   const badge = h('span', { class: 'badge', hidden: true });
-  const item = (id, label, extra) => h('button', { type: 'button', 'aria-current': page === id && 'page', onclick: () => { if (page === id) openPanel(); else location.hash = id; } }, label, extra);
+  const item = (id, label, extra) => h('button', { type: 'button', 'aria-current': page === id && 'page', onclick: () => { if (location.hash.slice(1) === id) openPanel(); else location.hash = id; } }, label, extra);
   const main = h('main');
+  // No celular o menu começa fechado; ficam à vista a página aberta e o Início quando há SOS
+  const menu = h('button', { type: 'button', class: 'menu', 'aria-expanded': 'false', onclick: () => menu.setAttribute('aria-expanded', menu.parentElement.classList.toggle('open')) }, 'Menu');
   const mineBuilt = BUILT.filter(([id]) => can(id));
   const counts = Object.fromEntries(mineBuilt.map(([id]) => [id, h('span', { class: 'count' })]));
   const drawCounts = () => mineBuilt.forEach(([id]) => { counts[id].textContent = me.counts?.[id] || ''; });
   drawCounts();
   show(h('div', { class: 'panel' },
-    h('nav', { 'aria-label': 'Menu do painel' }, logo(), h('p', { class: 'muted' }, 'Painel da equipe'),
+    h('nav', { 'aria-label': 'Menu do painel' }, logo(), h('p', { class: 'muted' }, 'Painel da equipe'), menu,
       item('inicio', 'Início', badge), mineBuilt.map(([id]) => item(id, PAGE_NAME[id], counts[id])), me.owner && item('acesso', 'Quem tem acesso'),
       h('p', { class: 'who muted' }, me.owner ? 'Você entrou como dono' : `${me.name}: ${sectorsOf(me.pages)}`),
       h('button', { class: 'out', type: 'button', onclick: () => leave() }, 'Sair do painel')),
@@ -282,13 +289,15 @@ function openPanel() {
 
 /** Um cartão por página pronta desta pessoa, com quantos pedidos esperam. */
 function workCards() {
-  const list = BUILT.filter(([id]) => can(id)).map(([id]) => {
+  const list = BUILT.filter(([id]) => can(id) && !NO_QUEUE.includes(id)).map(([id]) => {
     const text = h('p', { class: 'muted' });
     return { id, text, el: h('section', { class: 'card row between' }, h('div', {}, h('h2', {}, PAGE_NAME[id]), text), h('button', { type: 'button', 'aria-label': `Abrir ${PAGE_NAME[id]}`, onclick: () => { location.hash = id; } }, 'Abrir')) };
   });
-  const draw = () => list.forEach(({ id, text }) => { const n = me.counts?.[id] || 0; text.textContent = n ? (n === 1 ? '1 esperando' : `${n} esperando`) : 'Nada esperando'; });
+  // Só o que tem algo esperando; as outras páginas ficam no menu
+  const quiet = note('Nenhum pedido esperando a equipe.', 'ok');
+  const draw = () => { quiet.hidden = !list.length || list.some(({ id }) => me.counts?.[id]); list.forEach(({ id, text, el }) => { const n = me.counts?.[id] || 0; el.hidden = !n; text.textContent = n ? (n === 1 ? '1 esperando' : `${n} esperando`) : ''; }); };
   draw();
-  return { any: list.length > 0, el: h('div', { class: 'stack' }, list.map((x) => x.el)), draw };
+  return { any: BUILT.some(([id]) => can(id)), el: h('div', { class: 'stack' }, quiet, list.map((x) => x.el)), draw };
 }
 
 function home(main, mine) {
@@ -477,6 +486,7 @@ async function access(main, mine) {
       h('section', { class: 'card stack' }, h('h2', {}, 'Código do celular'),
         h('p', { class: 'muted' }, phones > 1 ? 'Você tem um celular de reserva. Se perder um, entre com o outro.' : 'Só um celular tem o seu código. Se perder esse celular, você fica sem entrar no painel.'),
         phones < 2 && h('div', { class: 'row' }, spare)),
+      lockCard(f.totp.filter((x) => x.status === 'verified')),
       h('section', { class: 'card list' }, h('h2', {}, 'Entradas no painel'), a.log.length ? a.log.map((l) => h('div', {},
         h('strong', { class: l.kind === 'denied' && 'error' }, `${l.email || 'Conta apagada'} ${LOG[l.kind]}`),
         h('p', { class: 'muted small' }, [when(l.at), l.device, l.detail?.split(', ').map((x) => PAGE_NAME[x] || x).join(', ')].filter(Boolean).join(' · ')))) : h('p', { class: 'muted' }, 'Nenhuma ainda.')),
