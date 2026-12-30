@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Pommer Go</title>
+<!-- Destino dos botões dos e-mails da conta (supabase/emails): confirma o link no servidor, mostra o resultado
+     e devolve a pessoa ao app, na tela "confirmar" (ConfirmDevice.tsx). O link traz, depois do #:
+       t = tipo (signup, magiclink ou email_change) · h = código do link · r = endereço do app que pediu -->
+<style>
+  body { margin: 0; background: #F1F3F7; color: #18202A; font: 16px/24px Arial, Helvetica, sans-serif; }
+  main { box-sizing: border-box; max-width: 440px; margin: 24px auto; padding: 32px 24px; background: #fff; border-radius: 20px; text-align: center; }
+  img { display: block; margin: 0 auto 24px; }
+  h1 { font-size: 24px; line-height: 30px; margin: 0 0 8px; }
+  p { margin: 0; color: #4A5470; }
+  .btn { box-sizing: border-box; display: block; width: 100%; margin-top: 24px; padding: 16px 24px; border: 0; border-radius: 14px; background: #FD861B; color: #18202A; font: bold 16px/24px Arial, Helvetica, sans-serif; text-decoration: none; cursor: pointer; }
+  .mark { width: 72px; height: 72px; margin: 0 auto 20px; border-radius: 50%; background: #E3F5E9; }
+  .mark.bad { background: #FFF1E4; }
+  .mark svg { display: block; width: 72px; height: 72px; fill: none; stroke: #1B7F3B; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  .mark.bad svg { stroke: #18202A; }
+  .help { margin: 24px 0 0; padding: 16px; border-radius: 14px; background: #F1F3F7; font-size: 15px; line-height: 22px; }
+  .help a { color: #18202A; font-weight: bold; }
+  [hidden] { display: none !important; }
+  @media (max-width: 480px) { main { margin: 12px; } }
+</style>
+</head>
+<body>
+<main>
+  <img id="logo" src="../email/logo.png" width="160" height="86" alt="Pommer Go">
+  <div id="mark" class="mark" aria-hidden="true" hidden><svg viewBox="0 0 72 72"><path id="path" d=""/></svg></div>
+  <div role="status">
+    <h1 id="title">Confirmando…</h1>
+    <p id="text">Só um instante.</p>
+  </div>
+  <a class="btn" id="open" href="#" hidden>Voltar ao app</a>
+  <button class="btn" id="retry" type="button" hidden>Tentar de novo</button>
+  <p class="help">Precisa de ajuda? Fale com a gente pelo <a href="https://wa.me/5527995017174">WhatsApp</a>.</p>
+  <noscript><p class="help">Ligue o JavaScript do navegador e abra o link do e-mail de novo.</p></noscript>
+</main>
+<script>
+  const API = 'https://kozlovejziqvwgwhdicw.supabase.co/auth/v1';
+  const KEY = 'sb_publishable_zhRP3Yl9vN01ixmVOHKhVg_2Cj6dDoj'; // chave pública, a mesma do app
+  const $ = (id) => document.getElementById(id);
+  const sent = new URLSearchParams(location.hash.slice(1));
+  const past = new URLSearchParams(location.search); // página recarregada depois de confirmar
+  const back = sent.get('r') || '';
+  const driver = back.startsWith('pommergomotorista://') || past.get('app') === 'motorista';
+  const app = driver
+    ? { name: 'Pommer Motorista', scheme: 'pommergomotorista', pkg: 'com.pommergo.motorista', logo: '../email/logo-motorista.png' }
+    : { name: 'Pommer Go', scheme: 'pommergo', pkg: 'com.pommergo.passageiro', logo: '../email/logo.png' };
+  const android = /Android/i.test(navigator.userAgent);
+  const phone = android || /iPhone|iPad|iPod/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
+  const query = (extra) => `?app=${driver ? 'motorista' : 'passageiro'}${extra}`;
+
+  $('logo').src = app.logo;
+  $('logo').alt = app.name;
+
+  const OK = {
+    signup: ['E-mail confirmado com sucesso!', 'Sua conta foi ativada.'],
+    magiclink: ['Celular confirmado!', 'Já sabemos que é você.'],
+    email_change: ['Troca de e-mail confirmada!', 'Use o e-mail novo para entrar no app.'],
+    half: ['Falta só mais um passo', 'Este e-mail foi confirmado. Agora toque no botão do e-mail que mandamos para o seu outro endereço.'],
+  };
+
+  function show(good, title, text) {
+    $('mark').hidden = false;
+    $('mark').classList.toggle('bad', !good);
+    $('path').setAttribute('d', good ? 'M21 37l11 11 20-23' : 'M36 20v20M36 51v1');
+    $('title').textContent = title;
+    $('text').textContent = text;
+    document.title = title;
+  }
+
+  /** Botão "Voltar ao app". `session`: a entrada na conta, que vai para o app uma vez só. */
+  function backToApp(session) {
+    if (!phone) return;
+    let path = session ? `confirmar#${session}` : '/';
+    const open = $('open');
+    const setLink = () => {
+      // Android: se o app não estiver instalado, o Chrome volta para esta página em vez de dar erro
+      open.href = android
+        ? `intent://${path}#Intent;scheme=${app.scheme};package=${app.pkg};S.browser_fallback_url=${encodeURIComponent(`${location.origin}${location.pathname}${query('&sem=1')}`)};end`
+        : `${app.scheme}://${path}`;
+    };
+    setLink();
+    open.hidden = false;
+    if (!session) return;
+    // O app abre sozinho quando o navegador deixa; senão, fica o botão
+    const auto = setTimeout(() => { location.href = `${app.scheme}://${path}`; }, 2000);
+    open.addEventListener('click', () => clearTimeout(auto));
+    const spend = () => { clearTimeout(auto); path = '/'; setLink(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) spend(); });
+    setTimeout(spend, 10 * 60 * 1000);
+  }
+
+  function success(type, session) {
+    const [title, text] = OK[type];
+    const next = type === 'half' ? '' : phone ? ' Agora é só voltar ao app.' : ' Agora volte ao app no seu celular.';
+    show(type !== 'half', title, text + next);
+    if (type !== 'half') backToApp(session);
+  }
+
+  function expired() {
+    show(false, 'Este link não vale mais', 'Ele vence em 10 minutos e só funciona uma vez. Se você já confirmou, é só voltar ao app. Se não, peça outro e-mail no app.');
+    backToApp();
+  }
+
+  async function confirm(type, token_hash) {
+    $('retry').hidden = true;
+    $('mark').hidden = true;
+    $('title').textContent = 'Confirmando…';
+    $('text').textContent = 'Só um instante.';
+    let status, body;
+    try {
+      const r = await fetch(`${API}/verify`, {
+        method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ type, token_hash }),
+      });
+      status = r.status;
+      body = await r.json();
+    } catch {
+      status = 0;
+    }
+    if (status === 0 || status === 429 || status >= 500) {
+      show(false, 'Não deu para confirmar agora', status === 429 ? 'Foram muitas tentativas. Espere alguns minutos e tente de novo.' : 'Confira sua internet e tente de novo.');
+      $('retry').hidden = false;
+      return;
+    }
+    // Daqui em diante o link já foi usado: some do endereço e do histórico
+    if (status >= 400) {
+      history.replaceState(null, '', query('&fim=vencido'));
+      return expired();
+    }
+    const done = body.access_token || type !== 'email_change' ? type : 'half';
+    history.replaceState(null, '', query(`&fim=${done}`));
+    if (!body.access_token) return success(done);
+    if (!phone || type === 'email_change') {
+      // Ninguém vai usar esta entrada: encerra
+      fetch(`${API}/logout?scope=local`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${body.access_token}` } }).catch(() => {});
+      return success(done);
+    }
+    success(done, new URLSearchParams({
+      access_token: body.access_token, refresh_token: body.refresh_token,
+      expires_in: body.expires_in, token_type: 'bearer', type,
+    }).toString());
+  }
+
+  const type = sent.get('t');
+  const hash = sent.get('h');
+  if (past.has('sem')) {
+    show(false, `O ${app.name} não está neste celular`, 'Abra o app no celular em que ele está instalado.');
+  } else if (hash && ['signup', 'magiclink', 'email_change'].includes(type)) {
+    if (type === 'magiclink' && !phone) {
+      show(false, 'Abra este e-mail no celular', 'Toque no botão do e-mail pelo mesmo celular em que você está entrando no app.');
+    } else {
+      $('retry').addEventListener('click', () => confirm(type, hash));
+      confirm(type, hash);
+    }
+  } else if (Object.hasOwn(OK, past.get('fim') || '')) {
+    success(past.get('fim'));
+  } else {
+    expired();
+  }
+</script>
+</body>
+</html>
