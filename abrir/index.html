@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Abrir a Pommer Go</title>
+<!-- Destino dos botões dos e-mails: ?app=motorista abre o Pommer Motorista; sem nada, o Pommer Go.
+     Os programas de e-mail não aceitam links direto para o app (pommergo://), por isso existe esta página. -->
+<style>
+  body { margin: 0; background: #F1F3F7; color: #18202A; font: 16px/24px Arial, Helvetica, sans-serif; }
+  main { box-sizing: border-box; max-width: 440px; margin: 24px auto; padding: 32px 24px; background: #fff; border-radius: 20px; text-align: center; }
+  img { display: block; margin: 0 auto 24px; }
+  h1 { font-size: 24px; line-height: 30px; margin: 0 0 8px; }
+  p { margin: 0 0 24px; color: #4A5470; }
+  .btn { display: block; padding: 16px 24px; border-radius: 14px; background: #FD861B; color: #18202A; font-weight: bold; text-decoration: none; }
+  .help { margin: 24px 0 0; padding: 16px; border-radius: 14px; background: #F1F3F7; font-size: 15px; line-height: 22px; }
+  .help a { color: #18202A; font-weight: bold; }
+  @media (max-width: 480px) { main { margin: 12px; } }
+</style>
+</head>
+<body>
+<main>
+  <img id="logo" src="../email/logo.png" width="160" height="86" alt="Pommer Go">
+  <h1 id="title">Abrir o app Pommer Go</h1>
+  <p id="text">Toque no botão para abrir o app neste celular.</p>
+  <a class="btn" id="open" href="pommergo:///">Abrir Pommer Go</a>
+  <p class="help"><span id="why">O app não abriu? Ele precisa estar instalado neste celular e ainda não está nas lojas.</span> Fale com a gente pelo <a href="https://wa.me/5527995017174">WhatsApp</a>.</p>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  const driver = q.get('app') === 'motorista';
+  const app = driver
+    ? { name: 'Pommer Motorista', scheme: 'pommergomotorista', pkg: 'com.pommergo.motorista', logo: '../email/logo-motorista.png' }
+    : { name: 'Pommer Go', scheme: 'pommergo', pkg: 'com.pommergo.passageiro', logo: '../email/logo.png' };
+  const $ = (id) => document.getElementById(id);
+  const android = /Android/i.test(navigator.userAgent);
+  const phone = android || /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  document.title = `Abrir ${app.name}`;
+  $('logo').src = app.logo;
+  $('logo').alt = app.name;
+  $('title').textContent = `Abrir o app ${app.name}`;
+  $('open').textContent = `Abrir ${app.name}`;
+  // Android: se o app não estiver instalado, o Chrome volta para esta página em vez de dar erro
+  $('open').href = android
+    ? `intent:///#Intent;scheme=${app.scheme};package=${app.pkg};S.browser_fallback_url=${encodeURIComponent(`${location.origin}${location.pathname}?app=${driver ? 'motorista' : 'passageiro'}&sem=1`)};end`
+    : `${app.scheme}:///`;
+  if (!phone) {
+    $('open').hidden = true;
+    $('open').style.display = 'none';
+    $('text').textContent = 'O app funciona no celular. Abra este e-mail no seu celular e toque no botão.';
+    $('why').textContent = 'Ainda não tem o app? Ele ainda não está nas lojas.';
+  } else if (q.has('sem')) {
+    $('text').textContent = `O ${app.name} não está instalado neste celular.`;
+  }
+</script>
+</body>
+</html>
